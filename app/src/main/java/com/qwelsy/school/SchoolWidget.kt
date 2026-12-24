@@ -36,13 +36,12 @@ class SchoolWidget : AppWidgetProvider() {
             val small = h in 1..119
             val font = s.font()
             val wide = font == "@block" || font == "@mc"
-            val key = if (font.startsWith("@")) font.drop(1) else "system"
-            val v = RemoteViews(c.packageName, c.resources.getIdentifier("w_${key}_${s.style()}", "layout", c.packageName))
+            val v = RemoteViews(c.packageName, c.resources.getIdentifier("w_system_${s.style()}", "layout", c.packageName))
             val k = s.get("fsize", 100) / 100f
             val fit = if (wide) .85f else 1f
             v.setTextViewTextSize(R.id.clock, TypedValue.COMPLEX_UNIT_SP,
-                minOf((if (wide) 28f else 40f) * k, (width - 37) * .4f / (if (wide) 3.95f else 2.6f)))
-            v.setTextViewTextSize(R.id.left, TypedValue.COMPLEX_UNIT_SP, 14 * k * fit)
+                minOf(40f * k, (width - 37) * .4f / 2.6f))
+            v.setTextViewTextSize(R.id.left, TypedValue.COMPLEX_UNIT_SP, 14 * k)
             fun show(view: Int, yes: Boolean) = v.setViewVisibility(view, if (yes) View.VISIBLE else View.GONE)
 
             val bg = s.widget(id, "bg", 0)
@@ -58,7 +57,7 @@ class SchoolWidget : AppWidgetProvider() {
             v.setTextColor(R.id.left, bright)
             if (Build.VERSION.SDK_INT >= 31) v.setColorStateList(R.id.bar, "setProgressTintList", ColorStateList.valueOf(tint))
 
-            val tf = if (font.startsWith("@")) null else Fonts.load(c, font)
+            val tf = Fonts.load(c, font)
             fun text(view: Int, image: Int, value: String, sp: Int, color: Int, max: Int, visible: Boolean = true) {
                 v.setTextViewText(view, value)
                 v.setTextColor(view, color)
