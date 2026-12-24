@@ -7,6 +7,11 @@ import java.util.Locale
 object Lang { var i = 0 }
 fun tr(uk: String, ru: String, en: String) = listOf(uk, ru, en)[Lang.i]
 val DAYS get() = listOf(tr("Понеділок", "Понедельник", "Monday"), tr("Вівторок", "Вторник", "Tuesday"), tr("Середа", "Среда", "Wednesday"), tr("Четвер", "Четверг", "Thursday"), tr("П’ятниця", "Пятница", "Friday"))
+fun minutes(n: Int): String {
+    val one = n % 10 == 1 && n % 100 != 11
+    val few = n % 10 in 2..4 && n % 100 !in 12..14
+    return "$n " + tr(if (one) "хвилина" else if (few) "хвилини" else "хвилин", if (one) "минута" else if (few) "минуты" else "минут", if (n == 1) "minute" else "minutes")
+}
 fun hm(m: Int) = if (m < 0) "--:--" else "%02d:%02d".format(m / 60, m % 60)
 fun dateText(t: LocalDateTime): String = t.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale(listOf("uk", "ru", "en")[Lang.i])))
 fun season(pref: Int, month: Int) = when (pref) { 0 -> if (month in 3..5) 2 else if (month in 6..8) 3 else if (month in 9..11) 4 else 1; 5 -> 0; else -> pref }
@@ -34,11 +39,11 @@ fun info(p: Plan, now: LocalDateTime): Info {
     val name = p.names[d][i]
     if (m >= a) {
         val n = list.firstOrNull { it > i }
-        val next = if (n == null) tr("Це останній урок", "Это последний урок", "This is the last lesson") else tr("Перерва ${p.bells[n].first - b} хв · ${p.names[d][n]}", "Перемена ${p.bells[n].first - b} мин · ${p.names[d][n]}", "Break ${p.bells[n].first - b} min · ${p.names[d][n]}")
+        val next = if (n == null) tr("Це останній урок", "Это последний урок", "This is the last lesson") else tr("Перерва ${p.bells[n].first - b} хв: ${p.names[d][n]}", "Перемена ${p.bells[n].first - b} мин: ${p.names[d][n]}", "Break ${p.bells[n].first - b} min: ${p.names[d][n]}")
         return Info(State.LESSON, tr("Зараз урок · ${i + 1}", "Сейчас урок · ${i + 1}", "Lesson ${i + 1} now"), name, "${hm(a)} — ${hm(b)}", a, b, next)
     }
     val prev = list.lastOrNull { it < i }
         ?: return Info(State.BEFORE_SCHOOL, tr("До початку уроків", "До начала уроков", "Before school"), name, tr("Початок о ${hm(a)}", "Начало в ${hm(a)}", "Starts at ${hm(a)}"), to = a)
     val end = p.bells[prev].second
-    return Info(State.BREAK, tr("Зараз перерва · ${a - end} хв", "Сейчас перемена · ${a - end} мин", "Break now · ${a - end} min"), tr("Далі: $name", "Далее: $name", "Next: $name"), tr("Початок о ${hm(a)}", "Начало в ${hm(a)}", "Starts at ${hm(a)}"), end, a)
+    return Info(State.BREAK, tr("Зараз перерва ${minutes(a - end)}", "Сейчас перемена ${minutes(a - end)}", "Break now ${minutes(a - end)}"), tr("Далі: $name", "Далее: $name", "Next: $name"), tr("Початок о ${hm(a)}", "Начало в ${hm(a)}", "Starts at ${hm(a)}"), end, a)
 }

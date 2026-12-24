@@ -68,7 +68,7 @@ class SchoolWidget : AppWidgetProvider() {
                 show(image, draw)
             }
             val left = (width - 37) * 2 / 5
-            val right = (width - 37) * 3 / 5
+            val right = (width - 37) * 3 / 5 - 6
             text(R.id.date, R.id.date_img, dateText(now).replace(", ", "\n"), 12, bright, left, s.widget(id, "date", 1) == 1 && w !in 1..229)
             text(R.id.head, R.id.head_img, x.head, 11, bright, right)
             text(R.id.name, R.id.name_img, x.name, 18, main, right)
