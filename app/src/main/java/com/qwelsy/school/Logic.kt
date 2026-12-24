@@ -7,20 +7,20 @@ import java.util.Locale
 object Lang { var i = 0 }
 fun tr(uk: String, ru: String, en: String) = listOf(uk, ru, en)[Lang.i]
 val DAYS get() = listOf(tr("Понеділок", "Понедельник", "Monday"), tr("Вівторок", "Вторник", "Tuesday"), tr("Середа", "Среда", "Wednesday"), tr("Четвер", "Четверг", "Thursday"), tr("П’ятниця", "Пятница", "Friday"))
-fun hm(m: Int) = "%02d:%02d".format(m / 60, m % 60)
+fun hm(m: Int) = if (m < 0) "--:--" else "%02d:%02d".format(m / 60, m % 60)
 fun dateText(t: LocalDateTime): String = t.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale(listOf("uk", "ru", "en")[Lang.i])))
 fun season(pref: Int, month: Int) = when (pref) { 0 -> if (month in 3..5) 2 else if (month in 6..8) 3 else if (month in 9..11) 4 else 1; 5 -> 0; else -> pref }
 
 enum class State { BEFORE_SCHOOL, LESSON, BREAK, SCHOOL_FINISHED, WEEKEND, NOT_CONFIGURED }
 data class Plan(val names: List<List<String>>, val bells: List<Pair<Int, Int>>) {
-    fun lessons(d: Int) = (0..6).filter { names[d][it].isNotBlank() }
+    fun lessons(d: Int) = (0..6).filter { names[d][it].isNotBlank() && bells[it].first >= 0 && bells[it].second > bells[it].first }
 }
 data class Info(val state: State, val head: String, val name: String, val time: String = "",
     val from: Int? = null, val to: Int? = null, val next: String = "")
 
 fun info(p: Plan, now: LocalDateTime): Info {
     if ((0..4).all { p.lessons(it).isEmpty() })
-        return Info(State.NOT_CONFIGURED, "QSchool", tr("Розклад ще не налаштовано", "Расписание ещё не настроено", "No timetable yet"))
+        return Info(State.NOT_CONFIGURED, "QSchool", if (p.names.any { day -> day.any { it.isNotBlank() } }) tr("Введіть час дзвінків", "Введите время звонков", "Enter the bell times") else tr("Розклад ще не налаштовано", "Расписание ещё не настроено", "No timetable yet"))
     val d = now.dayOfWeek.value - 1
     val m = now.hour * 60 + now.minute
     val nd = (1..7).map { (d + it) % 7 }.first { it < 5 && p.lessons(it).isNotEmpty() }

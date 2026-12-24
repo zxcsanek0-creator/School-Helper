@@ -6,8 +6,15 @@ plugins {
 android {
     namespace = "com.qwelsy.school"
     compileSdk = 35
-    defaultConfig { applicationId = "com.qwelsy.school"; minSdk = 26; targetSdk = 35; versionCode = 2; versionName = "1.1" }
-    buildFeatures { compose = true }
+    defaultConfig { applicationId = "com.qwelsy.school"; minSdk = 26; targetSdk = 35; versionCode = (System.getenv("VERSION_CODE") ?: "100").toInt(); versionName = System.getenv("VERSION_NAME") ?: "1.0"
+        buildConfigField("String", "REPO", "\"${System.getenv("GITHUB_REPOSITORY") ?: ""}\"") }
+    buildFeatures { compose = true; buildConfig = true }
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("qschool.keystore"); storePassword = "android"
+            keyAlias = "androiddebugkey"; keyPassword = "android"
+        }
+    }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
 }

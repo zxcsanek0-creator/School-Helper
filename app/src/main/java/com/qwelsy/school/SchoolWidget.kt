@@ -10,6 +10,7 @@ import android.content.Intent
 import android.content.res.ColorStateList
 import android.os.Build
 import android.os.SystemClock
+import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import java.time.LocalDateTime
@@ -31,30 +32,49 @@ class SchoolWidget : AppWidgetProvider() {
             val o = AppWidgetManager.getInstance(c).getAppWidgetOptions(id)
             val w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
             val h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)
+            val width = if (w > 0) w else 320
             val small = h in 1..119
-            val v = RemoteViews(c.packageName, R.layout.widget)
+            val font = s.font()
+            val wide = font == "@block" || font == "@mc"
+            val key = if (font.startsWith("@")) font.drop(1) else "system"
+            val v = RemoteViews(c.packageName, c.resources.getIdentifier("w_${key}_${s.style()}", "layout", c.packageName))
+            val k = s.get("fsize", 100) / 100f
+            val fit = if (wide) .85f else 1f
+            v.setTextViewTextSize(R.id.clock, TypedValue.COMPLEX_UNIT_SP,
+                minOf((if (wide) 28f else 40f) * k, (width - 37) * .4f / (if (wide) 3.95f else 2.6f)))
+            v.setTextViewTextSize(R.id.left, TypedValue.COMPLEX_UNIT_SP, 14 * k * fit)
             fun show(view: Int, yes: Boolean) = v.setViewVisibility(view, if (yes) View.VISIBLE else View.GONE)
 
             val bg = s.widget(id, "bg", 0)
             v.setImageViewResource(R.id.bg, listOf(R.drawable.bg0, R.drawable.bg1, R.drawable.bg2, R.drawable.bg3, R.drawable.bg4)[bg])
             v.setInt(R.id.bg, "setImageAlpha", s.widget(id, "alpha", 100) * 255 / 100)
             val main = if (bg == 4) 0xFF180D2B.toInt() else 0xFFF8F5FF.toInt()
-            val accent = ACCENTS[s.widget(id, "accent", 0)].toInt()
-            listOf(R.id.clock, R.id.name, R.id.time, R.id.left).forEach { v.setTextColor(it, main) }
-            listOf(R.id.head, R.id.date, R.id.next, R.id.deco).forEach { v.setTextColor(it, accent) }
-            if (Build.VERSION.SDK_INT >= 31) v.setColorStateList(R.id.bar, "setProgressTintList", ColorStateList.valueOf(accent))
+            val accent = if (bg == 4) 0xFF6D28D9.toInt() else 0xFFC4B5FD.toInt()
+            val tint = ACCENTS[s.widget(id, "accent", 0)].toInt()
+            val bright = if (s.widget(id, "accent", 0) == 0) accent else tint
+            v.setImageViewBitmap(R.id.art, art(c, width, if (h > 0) h else 180, season(s.get("season"), now.monthValue)))
+            show(R.id.art, s.widget(id, "deco", 1) == 1)
+            v.setTextColor(R.id.clock, main)
+            v.setTextColor(R.id.left, bright)
+            if (Build.VERSION.SDK_INT >= 31) v.setColorStateList(R.id.bar, "setProgressTintList", ColorStateList.valueOf(tint))
 
-            v.setTextViewText(R.id.date, dateText(now).replace(", ", "\n"))
-            val deco = listOf("", "❄  ❅  ❄", "✿  ❀  ✿", "✦  ✧  ✦", "🍂  🍁  🍂")
-            v.setTextViewText(R.id.deco, deco[season(s.get("season"), now.monthValue)])
-            v.setTextViewText(R.id.head, x.head)
-            v.setTextViewText(R.id.name, x.name)
-            v.setTextViewText(R.id.time, x.time)
-            v.setTextViewText(R.id.next, x.next)
-            show(R.id.date, s.widget(id, "date", 1) == 1 && w !in 1..229)
-            show(R.id.deco, s.widget(id, "deco", 1) == 1 && (h == 0 || h >= 140))
-            show(R.id.time, !small)
-            show(R.id.next, s.widget(id, "next", 1) == 1 && !small)
+            val tf = if (font.startsWith("@")) null else Fonts.load(c, font)
+            fun text(view: Int, image: Int, value: String, sp: Int, color: Int, max: Int, visible: Boolean = true) {
+                v.setTextViewText(view, value)
+                v.setTextColor(view, color)
+                v.setTextViewTextSize(view, TypedValue.COMPLEX_UNIT_SP, sp * k * fit)
+                show(view, visible && tf == null)
+                val draw = visible && tf != null && value.isNotEmpty()
+                if (draw) v.setImageViewBitmap(image, textImage(c, value, tf!!, sp * k, color, max, s.style()))
+                show(image, draw)
+            }
+            val left = (width - 37) * 2 / 5
+            val right = (width - 37) * 3 / 5
+            text(R.id.date, R.id.date_img, dateText(now).replace(", ", "\n"), 12, bright, left, s.widget(id, "date", 1) == 1 && w !in 1..229)
+            text(R.id.head, R.id.head_img, x.head, 11, bright, right)
+            text(R.id.name, R.id.name_img, x.name, 18, main, right)
+            text(R.id.time, R.id.time_img, x.time, 12, main, right, !small)
+            text(R.id.next, R.id.next_img, x.next, 11, bright, right, s.widget(id, "next", 1) == 1 && !small)
             val to = x.to
             val from = x.from
             show(R.id.left, to != null)

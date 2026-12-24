@@ -1,11 +1,19 @@
 package com.qwelsy.school
 
 import android.animation.ValueAnimator
-import android.app.TimePickerDialog
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.*
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.platform.LocalDensity
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.*
@@ -44,7 +52,24 @@ fun QTheme(store: Store, rev: Int, content: @Composable () -> Unit) {
         background = Color(0xFF08060D), surface = Color(0xFF180D2B), onBackground = Color(0xFFF8F5FF))
     else lightColorScheme(primary = accent, secondaryContainer = accent.copy(.25f),
         background = Color(0xFFF8F5FF), surface = Color.White, onBackground = Color(0xFF180D2B))
-    MaterialTheme(scheme, content = content)
+    val context = LocalContext.current
+    val face = remember(rev) { Fonts.load(context, store.font()) }
+    val family = if (face == null) FontFamily.Default else FontFamily(face)
+    val style = remember(rev) { store.style() }
+    val size = remember(rev) { store.get("fsize", 100) / 100f }
+    val t = Typography()
+    val type = t.copy(bodyLarge = t.bodyLarge.copy(fontFamily = family), bodyMedium = t.bodyMedium.copy(fontFamily = family),
+        bodySmall = t.bodySmall.copy(fontFamily = family), labelLarge = t.labelLarge.copy(fontFamily = family),
+        labelMedium = t.labelMedium.copy(fontFamily = family), titleLarge = t.titleLarge.copy(fontFamily = family),
+        headlineSmall = t.headlineSmall.copy(fontFamily = family))
+    fun TextStyle.styled() = copy(fontWeight = if (style % 2 == 1) FontWeight.Bold else fontWeight,
+        fontStyle = if (style >= 2) FontStyle.Italic else FontStyle.Normal)
+    val density = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale * size)) {
+        MaterialTheme(scheme, typography = type.copy(bodyLarge = type.bodyLarge.styled(), bodyMedium = type.bodyMedium.styled(),
+            bodySmall = type.bodySmall.styled(), labelLarge = type.labelLarge.styled(), labelMedium = type.labelMedium.styled(),
+            titleLarge = type.titleLarge.styled(), headlineSmall = type.headlineSmall.styled()), content = content)
+    }
 }
 
 @Composable
@@ -56,7 +81,7 @@ fun Glass(active: Boolean = false, onClick: (() -> Unit)? = null, modifier: Modi
     val size by animateFloatAsState(if (pressed) .96f else 1f, label = "press")
     val c = MaterialTheme.colorScheme
     val top = if (active) c.primary.copy(.45f) else c.surface.copy(.75f)
-    var m = modifier.scale(size)
+    var m = modifier.appear(0).scale(size).animateContentSize()
         .background(Brush.linearGradient(listOf(top, c.surface.copy(.35f))), shape)
         .border(if (active) 2.dp else 1.dp, c.primary.copy(if (active) .9f else .3f), shape)
     if (onClick != null) m = m.clickable(source, LocalIndication.current, onClick = onClick)
@@ -104,18 +129,20 @@ fun App(store: Store) {
             listOf(Color.Transparent, c.primary.copy(.25f), Color.Transparent),
             Offset(shift * 900, 0f), Offset(900f, 1800f + shift * 600)))) {
             if (motion && kind > 0) Particles(kind)
+            CompositionLocalProvider(LocalMotion provides motion) {
             Scaffold(containerColor = Color.Transparent, contentColor = c.onBackground, bottomBar = {
-                NavigationBar(containerColor = c.surface.copy(.7f)) {
-                    listOf(tr("Головна", "Главная", "Home"), tr("Розклад", "Расписание", "Timetable"), tr("Дзвінки", "Звонки", "Bells"), tr("Опції", "Опции", "Options")).forEachIndexed { i, title ->
-                        NavigationBarItem(tab == i, { tab = i }, { Text(listOf("🏠", "📅", "🔔", "⚙️")[i]) }, label = { Text(title) })
-                    }
-                }
+                BottomBar(tab, rev.let { store.get("nav", 90) } / 100f, motion) { tab = it }
             }) { pad ->
-                Crossfade(tab, animationSpec = tween(if (motion) 300 else 0), label = "tab") { t ->
+                AnimatedContent(tab, label = "tab", transitionSpec = {
+                    val ms = if (motion) 380 else 0
+                    val dir = if (targetState > initialState) 1 else -1
+                    (slideInHorizontally(tween(ms)) { it / 4 * dir } + fadeIn(tween(ms))) togetherWith
+                        (slideOutHorizontally(tween(ms)) { -it / 4 * dir } + fadeOut(tween(ms / 2)))
+                }) { t ->
                     Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(16.dp),
                         Arrangement.spacedBy(12.dp)) {
                         when (t) {
-                            0 -> Home(store) { tab = 1 }
+                            0 -> Home(store) { tab = if (store.subjects().isEmpty()) 1 else 2 }
                             1 -> Schedule(store)
                             2 -> Bells(store)
                             else -> Settings(store) { rev++ }
@@ -125,6 +152,7 @@ fun App(store: Store) {
             }
         }
     }
+}
 }
 }
 
@@ -151,7 +179,8 @@ fun Home(store: Store, edit: () -> Unit) {
             Text(tr("Залишилося %d:%02d", "Осталось %d:%02d", "%d:%02d left").format(left / 60, left % 60), fontSize = 24.sp)
             x.from?.let { from ->
                 val passed = sec - from * 60
-                LinearProgressIndicator({ passed / ((to - from) * 60f) }, Modifier.fillMaxWidth())
+                val shown by animateFloatAsState(passed / ((to - from) * 60f), tween(700), label = "bar")
+                LinearProgressIndicator({ shown }, Modifier.fillMaxWidth())
                 Text(tr("Минуло: %d хв %d с", "Прошло: %d мин %d с", "Elapsed: %d min %d s").format(passed / 60, passed % 60))
             }
         }
@@ -160,9 +189,9 @@ fun Home(store: Store, edit: () -> Unit) {
     }
     val d = now.dayOfWeek.value - 1
     if (d < 5) (0..6).filter { store.subject(d, it).isNotBlank() }.forEach { i ->
-        val past = sec >= store.end(i) * 60
+        val past = store.end(i) >= 0 && sec >= store.end(i) * 60
         val name = store.subject(d, i)
-        Glass(active = !past && sec >= store.start(i) * 60) {
+        Glass(active = !past && store.start(i) >= 0 && store.end(i) >= 0 && sec >= store.start(i) * 60) {
             val color = MaterialTheme.colorScheme.onBackground.copy(if (past) .4f else 1f)
             Text("● ${i + 1}. $name", color = Color(store.color(name)).copy(if (past) .4f else 1f), fontSize = 18.sp)
             Text("${hm(store.start(i))} — ${hm(store.end(i))}", color = color)
@@ -180,26 +209,31 @@ fun Choice(title: String, options: List<String>, selected: Int, pick: (Int) -> U
 
 @Composable
 fun Schedule(store: Store) {
-    var view by remember { mutableIntStateOf(0) }
-    var day by remember { mutableIntStateOf((LocalDateTime.now().dayOfWeek.value - 1).coerceAtMost(4) % 5) }
     var cell by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var rev by remember { mutableIntStateOf(0) }
-    Choice(tr("Вигляд", "Вид", "View"), listOf(tr("День", "День", "Day"), tr("Тиждень", "Неделя", "Week")), view) { view = it }
-    if (view == 0) Choice(tr("День", "День", "Day"), DAYS, day) { day = it }
-    key(rev, view, day) {
-        @Composable
-        fun Cell(d: Int, i: Int, modifier: Modifier) {
-            val n = store.subject(d, i)
-            Glass(onClick = { cell = d to i }, modifier = modifier) {
-                Text("${i + 1}. ${n.ifBlank { "—" }}", maxLines = 2,
-                    color = if (n.isBlank()) MaterialTheme.colorScheme.onBackground else Color(store.color(n)))
-            }
-        }
-        if (view == 0) for (i in 0..6) Cell(day, i, Modifier.fillMaxWidth())
-        else Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
-            for (d in 0..4) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(DAYS[d])
-                for (i in 0..6) Cell(d, i, Modifier.size(150.dp, 80.dp))
+    val short = listOf(tr("Пн", "Пн", "Mon"), tr("Вт", "Вт", "Tue"), tr("Ср", "Ср", "Wed"), tr("Чт", "Чт", "Thu"), tr("Пт", "Пт", "Fri"))
+    val c = MaterialTheme.colorScheme
+    key(rev) {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val width = (maxWidth.value - 16) / 5 - 6
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                for (d in 0..4) Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
+                    Text(short[d], color = c.primary)
+                    for (i in 0..6) {
+                        val n = store.subject(d, i)
+                        val longest = n.split(" ", "-").maxOf { it.length }.coerceAtLeast(1)
+                        val font = with(LocalDensity.current) { (width / (longest * if (store.font() == "@block" || store.font() == "@mc") .82f else .62f)).coerceIn(6f, 12f).dp.toSp() }
+                        val shape = RoundedCornerShape(12.dp)
+                        Column(Modifier.fillMaxWidth().height(68.dp).appear((d + i) * 35)
+                            .background(c.surface.copy(.75f), shape)
+                            .border(1.dp, if (n.isBlank()) c.primary.copy(.25f) else Color(store.color(n)), shape)
+                            .clickable { cell = d to i }.padding(3.dp),
+                            Arrangement.Center, Alignment.CenterHorizontally) {
+                            Text("${i + 1}", fontSize = 10.sp, color = c.primary)
+                            if (n.isNotBlank()) Text(n, fontSize = font, lineHeight = font * 1.15f, textAlign = TextAlign.Center, maxLines = 3)
+                        }
+                    }
+                }
             }
         }
     }
@@ -207,22 +241,22 @@ fun Schedule(store: Store) {
         var name by remember { mutableStateOf(store.subject(d, i)) }
         var color by remember { mutableLongStateOf(store.color(name)) }
         fun save(value: String) {
-            store.setSubject(d, i, value, color); cell = null; rev++
+            val same = suggest(value, store.known()).firstOrNull { norm(it) == norm(value) }
+            store.setSubject(d, i, same ?: value, color); cell = null; rev++
         }
         AlertDialog(onDismissRequest = { cell = null },
-            title = { Text(tr("${DAYS[d]}, ${i + 1} урок", "${DAYS[d]}, ${i + 1} урок", "${DAYS[d]}, lesson ${i + 1}")) },
+            title = { Text("${DAYS[d]}, ${i + 1}") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(name, { name = it }, label = { Text(tr("Предмет", "Предмет", "Subject")) }, singleLine = true)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        COLORS.forEach { c ->
-                            Box(Modifier.size(28.dp).background(Color(c), CircleShape)
-                                .border(if (c == color) 3.dp else 0.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
-                                .clickable { color = c })
-                        }
+                    suggest(name, store.known()).filter { it != name }.forEach { s ->
+                        SuggestionChip({ name = s; color = store.color(s) }, { Text(s) })
                     }
-                    Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
-                        store.subjects().forEach { s -> AssistChip({ name = s; color = store.color(s) }, { Text(s) }) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        COLORS.forEach { v ->
+                            Box(Modifier.size(28.dp).background(Color(v), CircleShape)
+                                .border(if (v == color) 3.dp else 0.dp, c.onSurface, CircleShape).clickable { color = v })
+                        }
                     }
                 }
             },
@@ -232,25 +266,73 @@ fun Schedule(store: Store) {
 }
 
 @Composable
+fun TimeField(label: String, value: Int, modifier: Modifier, save: (Int?) -> Boolean) {
+    var field by remember { mutableStateOf(TextFieldValue(if (value < 0) "" else hm(value))) }
+    var bad by remember { mutableStateOf(false) }
+    OutlinedTextField(field, {
+        val digits = it.text.filter(Char::isDigit).take(4)
+        val text = if (digits.length > 2) digits.take(2) + ":" + digits.drop(2) else digits
+        val changed = text != field.text
+        field = TextFieldValue(text, TextRange(text.length))
+        if (changed) {
+            if (digits.length < 4) {
+                save(null); bad = false
+            } else {
+                val h = digits.take(2).toInt()
+                val m = digits.drop(2).toInt()
+                val valid = h < 24 && m < 60
+                bad = !save(if (valid) h * 60 + m else null) || !valid
+            }
+        }
+    }, modifier, label = { Text(label) }, placeholder = { Text("0830") }, singleLine = true, isError = bad,
+        supportingText = { if (bad) Text(tr("Невірний час", "Неверное время", "Invalid time")) },
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+}
+
+@Composable
 fun Bells(store: Store) {
-    val context = LocalContext.current
     var rev by remember { mutableIntStateOf(0) }
-    var error by remember { mutableStateOf("") }
-    fun pick(current: Int, done: (Int) -> Boolean) {
-        TimePickerDialog(context, { _, h, m ->
-            error = if (done(h * 60 + m)) "" else tr("Некоректний час: кінець має бути після початку, а уроки не повинні накладатися. Спершу змініть сусідній урок.", "Неверное время: конец должен быть после начала, а уроки не должны пересекаться. Сначала измените соседний урок.", "Invalid time: the end must be after the start and lessons must not overlap. Change the neighbouring lesson first.")
-            rev++
-        }, current / 60, current % 60, true).show()
+    Text(tr("Введіть 4 цифри, наприклад 0830. Уроки не повинні накладатися.",
+        "Введите 4 цифры, например 0830. Уроки не должны пересекаться.",
+        "Type 4 digits, e.g. 0830. Lessons must not overlap."))
+    for (i in 0..6) Glass {
+        val pause = rev.let { if (i < 6 && store.end(i) >= 0 && store.start(i + 1) >= 0) store.start(i + 1) - store.end(i) else null }
+        Text(tr("Урок", "Урок", "Lesson") + " ${i + 1}" +
+            (if (pause == null) "" else " · " + tr("перерва", "перемена", "break") + " $pause " + tr("хв", "мин", "min")))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TimeField(tr("Початок", "Начало", "Start"), store.start(i), Modifier.weight(1f)) { v -> store.setBell(i, true, v).also { rev++ } }
+            TimeField(tr("Кінець", "Конец", "End"), store.end(i), Modifier.weight(1f)) { v -> store.setBell(i, false, v).also { rev++ } }
+        }
     }
-    if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
-    key(rev) {
-        for (i in 0..6) Glass {
-            val a = store.start(i)
-            val b = store.end(i)
-            Text(tr("${i + 1} урок", "${i + 1} урок", "Lesson ${i + 1}") + if (i < 6) tr(" · перерва після ${store.start(i + 1) - b} хв", " · перемена после ${store.start(i + 1) - b} мин", " · then a ${store.start(i + 1) - b} min break") else "")
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button({ pick(a) { store.setBell(i, it, b) } }) { Text(tr("Початок ${hm(a)}", "Начало ${hm(a)}", "Start ${hm(a)}")) }
-                Button({ pick(b) { store.setBell(i, a, it) } }) { Text(tr("Кінець ${hm(b)}", "Конец ${hm(b)}", "End ${hm(b)}")) }
+}
+
+val LocalMotion = compositionLocalOf { true }
+
+@Composable
+fun Modifier.appear(delayMs: Int): Modifier {
+    val motion = LocalMotion.current
+    val a = remember { Animatable(if (motion) 0f else 1f) }
+    LaunchedEffect(Unit) { a.animateTo(1f, tween(450, delayMs, FastOutSlowInEasing)) }
+    return graphicsLayer { alpha = a.value; translationY = (1f - a.value) * 40f }
+}
+
+@Composable
+fun BottomBar(tab: Int, k: Float, motion: Boolean, pick: (Int) -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val icons = listOf(R.drawable.nav_home, R.drawable.nav_week, R.drawable.nav_bell, R.drawable.nav_opts)
+    val titles = listOf(tr("Головна", "Главная", "Home"), tr("Розклад", "Расписание", "Timetable"),
+        tr("Дзвінки", "Звонки", "Bells"), tr("Опції", "Опции", "Options"))
+    Row(Modifier.fillMaxWidth().background(c.surface.copy(.85f)).navigationBarsPadding().padding(vertical = (6 * k).dp)) {
+        titles.forEachIndexed { i, title ->
+            val on = tab == i
+            val pill by animateColorAsState(if (on) c.primary.copy(.4f) else Color.Transparent, tween(if (motion) 300 else 0), label = "pill")
+            val zoom by animateFloatAsState(if (on && motion) 1.12f else 1f, spring(dampingRatio = .45f), label = "zoom")
+            Column(Modifier.weight(1f).clickable(remember { MutableInteractionSource() }, null) { pick(i) },
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.background(pill, CircleShape).padding(horizontal = (16 * k).dp, vertical = (4 * k).dp)) {
+                    Icon(androidx.compose.ui.res.painterResource(icons[i]), title, Modifier.size((24 * k).dp).scale(zoom))
+                }
+                Text(title, fontSize = (12 * k).sp, lineHeight = (15 * k).sp, maxLines = 1)
             }
         }
     }
