@@ -40,6 +40,7 @@ class MainActivity : ComponentActivity() {
     override fun onPause() {
         super.onPause()
         SchoolWidget.update(this)
+        Reminder.schedule(this)
     }
 }
 

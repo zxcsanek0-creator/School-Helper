@@ -69,6 +69,8 @@ fun Settings(store: Store, changed: () -> Unit) {
             Switch(store.get("anim", 1) == 1, { set("anim", if (it) 1 else 0) })
         }
     }
+    Background(store)
+    Faq()
     val ids = AppWidgetManager.getInstance(context).getAppWidgetIds(ComponentName(context, SchoolWidget::class.java))
     Button({ context.startActivity(Intent(context, WidgetActivity::class.java)) }) { Text(tr("Спільне оформлення віджетів", "Общее оформление виджетов", "Style for all widgets")) }
     ids.forEachIndexed { n, id ->

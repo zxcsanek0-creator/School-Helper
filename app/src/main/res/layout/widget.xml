@@ -9,14 +9,14 @@
 </LinearLayout>
 <FrameLayout android:layout_width="1dp" android:layout_height="match_parent" android:layout_marginHorizontal="8dp" android:background="#66C4B5FD"/>
 <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="3" android:orientation="vertical" android:gravity="center_vertical">
-<TextView android:id="@+id/head" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:textSize="11sp" android:textStyle="bold" android:fontFamily="sans-serif" />
+<TextView android:id="@+id/head" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="2" android:ellipsize="end" android:textSize="11sp" android:textStyle="bold" android:fontFamily="sans-serif" />
 <ImageView android:id="@+id/head_img" android:layout_width="wrap_content" android:layout_height="wrap_content" android:visibility="gone"/>
-<TextView android:id="@+id/name" android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:textSize="18sp" android:textStyle="bold" android:fontFamily="sans-serif" android:shadowColor="#AA8B5CF6" android:shadowRadius="14" android:shadowDx="0" android:shadowDy="2"/>
+<TextView android:id="@+id/name" android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="2" android:ellipsize="end" android:textSize="18sp" android:textStyle="bold" android:fontFamily="sans-serif" android:shadowColor="#AA8B5CF6" android:shadowRadius="14" android:shadowDx="0" android:shadowDy="2"/>
 <ImageView android:id="@+id/name_img" android:layout_width="wrap_content" android:layout_height="wrap_content" android:visibility="gone"/>
-<TextView android:id="@+id/time" android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:textSize="12sp" android:textStyle="bold" android:fontFamily="sans-serif" />
+<TextView android:id="@+id/time" android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="2" android:ellipsize="end" android:textSize="12sp" android:textStyle="bold" android:fontFamily="sans-serif" />
 <ImageView android:id="@+id/time_img" android:layout_width="wrap_content" android:layout_height="wrap_content" android:visibility="gone"/>
 <ProgressBar android:id="@+id/bar" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="7dp" android:progressTint="#8B5CF6"/>
 <Chronometer android:id="@+id/left" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="14sp" android:fontFamily="sans-serif-black"/>
-<TextView android:id="@+id/next" android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:textSize="11sp" android:textStyle="bold" android:fontFamily="sans-serif" />
+<TextView android:id="@+id/next" android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="2" android:ellipsize="end" android:textSize="11sp" android:textStyle="bold" android:fontFamily="sans-serif" />
 <ImageView android:id="@+id/next_img" android:layout_width="wrap_content" android:layout_height="wrap_content" android:visibility="gone"/>
 </LinearLayout></LinearLayout></FrameLayout>

@@ -99,7 +99,10 @@ class SchoolWidget : AppWidgetProvider() {
             val wait = if (to != null) minOf(to * 60 - sec, 300) else 86400 - sec
             val at = now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() + wait * 1000L + 500
             val pi = PendingIntent.getBroadcast(c, 1, Intent(c, SchoolWidget::class.java), FLAGS)
-            c.getSystemService(AlarmManager::class.java).setAndAllowWhileIdle(AlarmManager.RTC, at, pi)
+            // точний будильник, щоб відлік не йшов у мінус після дзвінка
+            val alarms = c.getSystemService(AlarmManager::class.java)
+            if (Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()) alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+            else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
         }
     }
 }

@@ -2,6 +2,7 @@ package com.qwelsy.school
 
 import android.content.Context
 import android.graphics.*
+import android.text.StaticLayout
 import android.text.TextPaint
 import android.text.TextUtils
 
@@ -52,7 +53,14 @@ fun textImage(c: Context, text: String, tf: Typeface, sp: Float, color: Int, max
     val p = TextPaint(Paint.ANTI_ALIAS_FLAG)
     p.typeface = Typeface.create(tf, style); p.textSize = sp * m.density; p.color = color
     val max = maxDp * m.density
-    val lines = text.split("\n").map { TextUtils.ellipsize(it, p, max, TextUtils.TruncateAt.END).toString() }
+    // якщо не вміщається — переносимо на другий рядок
+    val lines = text.split("\n").flatMap { part ->
+        val l = StaticLayout.Builder.obtain(part, 0, part.length, p, max.toInt().coerceAtLeast(1)).build()
+        if (l.lineCount <= 1) listOf(part) else listOf(
+            part.substring(0, l.getLineEnd(0)).trim(),
+            TextUtils.ellipsize(part.substring(l.getLineStart(1)).trim(), p, max, TextUtils.TruncateAt.END).toString()
+        )
+    }
     val line = p.fontMetricsInt.run { bottom - top }
     val width = lines.maxOf { p.measureText(it) }.toInt() + 2
     val b = Bitmap.createBitmap(m, width, line * lines.size, Bitmap.Config.ARGB_8888)
