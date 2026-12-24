@@ -5,6 +5,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+concurrency: build
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -21,6 +22,13 @@ jobs:
             git commit -m "Unpack project"
             git push
           fi
+      - name: Version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          last=$(gh release list --limit 200 --json tagName --jq '[.[].tagName | select(test("^v1\\.[0-9]+$")) | ltrimstr("v1.") | tonumber] | max // -1')
+          echo "VERSION_NAME=1.$((last+1))" >> "$GITHUB_ENV"
+          echo "VERSION_CODE=$((GITHUB_RUN_NUMBER+100))" >> "$GITHUB_ENV"
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -41,4 +49,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk QSchool.apk
-          gh release create "v1.1-${{ github.run_number }}" QSchool.apk --target "$(git rev-parse HEAD)" --title "QSchool 1.1 (build ${{ github.run_number }})" --notes "APK: QSchool.apk"
+          gh release create "v$VERSION_NAME" QSchool.apk --target "$(git rev-parse HEAD)" --title "QSchool $VERSION_NAME" --notes "APK: QSchool.apk" --latest
